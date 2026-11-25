@@ -59,10 +59,13 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 
 ```
 .
-├── preprocess.py        # Daten laden, Split, Transforms, Dataset, DataLoader
+├── load_data.py         # Datensatz von Kaggle nach data/ laden
+├── preprocess.py        # Dateien finden, Split, Transforms, Dataset, DataLoader
 ├── model.py             # ResNet18 mit neuer Klassifikationsschicht
 ├── train.py             # Trainingsschleife mit Validierung und Checkpoint
 ├── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
+├── Dockerfile           # Container für Auswertung und Training
+├── requirements.txt
 ├── confusion_matrix.png # Ergebnisgrafik
 └── README.md
 ```
@@ -70,23 +73,13 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 ## Ausführen
 
 ```bash
-pip install torch torchvision scikit-learn matplotlib pillow
+pip install -r requirements.txt
+python load_data.py        # lädt den Datensatz von Kaggle nach data/
+python train.py            # trainiert und speichert best_model.pth
+python evaluate_model.py   # wertet einmalig auf dem Test-Set aus
 ```
 
-1. Datensatz von Kaggle herunterladen und oben in `preprocess.py` die beiden Pfade zu den Klassenordnern eintragen.
-2. Modell trainieren:
-
-   ```bash
-   python train.py
-   ```
-
-3. Besten Checkpoint auf dem Test-Set auswerten:
-
-   ```bash
-   python evaluate_model.py
-   ```
-
-Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
+Der Datenordner lässt sich über `DATA_DIR`, der Ausgabeordner über `OUTPUT_DIR` anpassen. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
 
 
 ### Mit Docker

@@ -93,7 +93,7 @@ random_state=42
 
 
 def data_loader_func():
-    from torchvision import torch, transforms
+    from torchvision import transforms
 
 
     transforms_train = transforms.Compose([
@@ -149,7 +149,6 @@ def data_loader_func():
 
 
 
-    test_bild, test_label = train_dataset[0]
     return train_loader, val_loader, test_loader
 
 
