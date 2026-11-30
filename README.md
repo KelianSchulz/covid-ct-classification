@@ -15,7 +15,7 @@ Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, bester Checkpoint nach Val
 | Spezifität (Non-COVID erkannt) | 97,8 % (181 von 185) |
 | Precision (COVID) | 97,8 % (180 von 184) |
 
-![Confusion Matrix](confusion_matrix.png)
+![Confusion Matrix](reports/confusion_matrix.png)
 
 Das Modell hat 8 COVID-Fälle übersehen (False Negatives) und 4 Fehlalarme ausgelöst (False Positives).
 
@@ -39,19 +39,19 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 
 ## Vorgehen
 
-1. **Vorverarbeitung** (`preprocess.py`)
+1. **Vorverarbeitung** (`src/preprocess.py`)
    - Dateipfade und Labels sammeln (0 = Non-COVID, 1 = COVID)
    - In Train / Validation / Test aufteilen, bevor irgendeine Transformation angewendet wird
    - Auf 224 x 224 skalieren, in Tensor umwandeln, mit ImageNet-Mittelwert und -Standardabweichung normalisieren
    - Augmentation nur für das Trainings-Set: zufälliges horizontales Spiegeln, zufällige Rotation bis 10 Grad
    - Eigene PyTorch-`Dataset`-Klasse und `DataLoader` (Batch-Größe 32)
-2. **Modell** (`model.py`)
+2. **Modell** (`src/model.py`)
    - ResNet18 mit ImageNet-Gewichten
    - Die letzte Fully-Connected-Schicht wird durch eine neue Schicht mit 2 Ausgängen ersetzt
-3. **Training** (`train.py`)
+3. **Training** (`src/train.py`)
    - Loss: Cross Entropy, Optimizer: Adam (Learning Rate 0,001)
    - Validierung nach jeder Epoche, das beste Modell nach Validierungs-Accuracy wird in `best_model.pth` gespeichert
-4. **Auswertung** (`evaluate_model.py`)
+4. **Auswertung** (`src/evaluate_model.py`)
    - Lädt den besten Checkpoint und wertet einmalig auf dem Test-Set aus
    - Confusion Matrix und Classification Report (Precision, Recall)
 
@@ -59,14 +59,17 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 
 ```
 .
-├── load_data.py         # Datensatz von Kaggle nach data/ laden
-├── preprocess.py        # Dateien finden, Split, Transforms, Dataset, DataLoader
-├── model.py             # ResNet18 mit neuer Klassifikationsschicht
-├── train.py             # Trainingsschleife mit Validierung und Checkpoint
-├── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
-├── Dockerfile           # Container für Auswertung und Training
+├── src/                     # gesamter Code
+│   ├── load_data.py         # Datensatz von Kaggle nach data/ laden
+│   ├── preprocess.py        # Dateien finden, Split, Transforms, Dataset, DataLoader
+│   ├── model.py             # ResNet18 mit neuer Klassifikationsschicht
+│   ├── train.py             # Trainingsschleife mit Validierung und Checkpoint
+│   └── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
+├── reports/                 # Ergebnisse
+│   └── confusion_matrix.png # Ergebnisgrafik
+├── data/                    # Datensatz (nicht in Git, wird von load_data.py angelegt)
+├── Dockerfile               # Container für Auswertung und Training
 ├── requirements.txt
-├── confusion_matrix.png # Ergebnisgrafik
 └── README.md
 ```
 
@@ -74,12 +77,12 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 
 ```bash
 pip install -r requirements.txt
-python load_data.py        # lädt den Datensatz von Kaggle nach data/
-python train.py            # trainiert und speichert best_model.pth
-python evaluate_model.py   # wertet einmalig auf dem Test-Set aus
+python src/load_data.py        # lädt den Datensatz von Kaggle nach data/
+python src/train.py            # trainiert und speichert best_model.pth
+python src/evaluate_model.py   # wertet einmalig auf dem Test-Set aus
 ```
 
-Der Datenordner lässt sich über `DATA_DIR`, der Ausgabeordner über `OUTPUT_DIR` anpassen. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
+Der Datenordner lässt sich über `DATA_DIR`, der Ausgabeordner über `OUTPUT_DIR` anpassen. Alle Befehle werden aus dem Projektordner heraus gestartet. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
 
 
 ### Mit Docker

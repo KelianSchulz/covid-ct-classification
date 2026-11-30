@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 RUN python -c "from torchvision import models; models.resnet18(weights=models.ResNet18_Weights.DEFAULT)"
 
-COPY *.py ./
+COPY src/ ./
 
 ENV DATA_DIR=/data
 ENV OUTPUT_DIR=/app/output
