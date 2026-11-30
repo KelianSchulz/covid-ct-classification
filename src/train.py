@@ -3,13 +3,15 @@ from preprocess import data_loader_func
 import torch
 import torch.nn as nn
 from model import create_model
-
+import mlflow
 
 OUTPUT_DIR = os.environ.get("OUTPUT_DIR", ".")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 checkpoint_path = os.path.join(OUTPUT_DIR, "best_model.pth")
 
+LEARNING_RATE = 0.001
+NUM_EPOCHS = 15
 
 if torch.cuda.is_available():
     device = torch.device("cuda")
@@ -26,15 +28,15 @@ model = create_model()
 model.to(device)
 
 loss_function = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(model.parameters(),lr = 0.001)
+optimizer = torch.optim.Adam(model.parameters(),LEARNING_RATE )
 
 
 
 
 
 
-def train(model, loader, val_loader, loss_function, optimizer, device, num_epochs = 15):
-    
+def train(model, loader, val_loader, loss_function, optimizer, device, num_epochs):
+        
     best_val_acc = 0.0
 
     for epochs in  range (num_epochs):
@@ -51,7 +53,7 @@ def train(model, loader, val_loader, loss_function, optimizer, device, num_epoch
             loss.backward()
             optimizer.step()
             total_loss = total_loss + loss.item()
-            
+                
 
 
         avg_loss = total_loss / len(loader)
@@ -88,12 +90,16 @@ def evaluate(model, loader, device):
     return acc        
 
 if __name__ == "__main__":
+    mlflow.set_experiment("covid-ct-classification")
 
-    best_accuracy = train(model, train_loader, val_loader, loss_function, optimizer, device)
-    print("Best validation accuracy:", best_accuracy)
+    with mlflow.start_run():
+        mlflow.log_param("learning_rate", LEARNING_RATE)
+        mlflow.log_param("num_epochs", NUM_EPOCHS)
+        best_accuracy = train(model, train_loader, val_loader, loss_function, optimizer, device, NUM_EPOCHS)
+        print("Best validation accuracy:", best_accuracy)
 
-    model.load_state_dict(torch.load(checkpoint_path, map_location=device))
-    model.to(device)
+        model.load_state_dict(torch.load(checkpoint_path, map_location=device))
+        model.to(device)
 
-    test_accuracy = evaluate(model, test_loader, device)
-    print("Test accuracy:", test_accuracy)
+        test_accuracy = evaluate(model, test_loader, device)
+        print("Test accuracy:", test_accuracy)

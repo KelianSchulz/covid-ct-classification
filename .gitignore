@@ -15,3 +15,7 @@ dataset/
 
 .ipynb_checkpoints/
 output/
+
+# MLflow
+mlruns/
+mlflow.db
