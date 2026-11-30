@@ -12,8 +12,11 @@ from sklearn.metrics import ConfusionMatrixDisplay
 OUTPUT_DIR = os.environ.get("OUTPUT_DIR", ".")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
+REPORTS_DIR = os.environ.get("REPORTS_DIR", "reports")
+os.makedirs(REPORTS_DIR, exist_ok=True)
+
 checkpoint_path = os.path.join(OUTPUT_DIR, "best_model.pth")
-matrix_path = os.path.join(OUTPUT_DIR, "confusion_matrix.png")
+matrix_path = os.path.join(REPORTS_DIR, "confusion_matrix.png")
 
 
 

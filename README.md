@@ -53,7 +53,7 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
    - Validierung nach jeder Epoche, das beste Modell nach Validierungs-Accuracy wird in `best_model.pth` gespeichert
 4. **Auswertung** (`src/evaluate_model.py`)
    - Lädt den besten Checkpoint und wertet einmalig auf dem Test-Set aus
-   - Confusion Matrix und Classification Report (Precision, Recall)
+   - Confusion Matrix (gespeichert in `reports/confusion_matrix.png`) und Classification Report (Precision, Recall)
 
 ## Projektstruktur
 
@@ -79,10 +79,18 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 pip install -r requirements.txt
 python src/load_data.py        # lädt den Datensatz von Kaggle nach data/
 python src/train.py            # trainiert und speichert best_model.pth
-python src/evaluate_model.py   # wertet einmalig auf dem Test-Set aus
+python src/evaluate_model.py   # wertet einmalig auf dem Test-Set aus, speichert die Confusion Matrix in reports/
 ```
 
-Der Datenordner lässt sich über `DATA_DIR`, der Ausgabeordner über `OUTPUT_DIR` anpassen. Alle Befehle werden aus dem Projektordner heraus gestartet. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
+Die Ordner lassen sich über Umgebungsvariablen anpassen:
+
+| Variable | Standard | Inhalt |
+| --- | --- | --- |
+| `DATA_DIR` | `data` | Datensatz |
+| `OUTPUT_DIR` | Projektordner | Checkpoint `best_model.pth` |
+| `REPORTS_DIR` | `reports` | Ergebnisgrafiken (Confusion Matrix) |
+
+Alle Befehle werden aus dem Projektordner heraus gestartet. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
 
 
 ### Mit Docker

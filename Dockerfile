@@ -14,6 +14,7 @@ COPY src/ ./
 
 ENV DATA_DIR=/data
 ENV OUTPUT_DIR=/app/output
+ENV REPORTS_DIR=/app/output
 ENV MPLBACKEND=Agg
 
 CMD ["python", "evaluate_model.py"]
