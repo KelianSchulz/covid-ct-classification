@@ -11,7 +11,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 checkpoint_path = os.path.join(OUTPUT_DIR, "best_model.pth")
 
 LEARNING_RATE = 0.0001
-NUM_EPOCHS = 2
+NUM_EPOCHS = 15
 
 if torch.cuda.is_available():
     device = torch.device("cuda")
@@ -101,7 +101,7 @@ if __name__ == "__main__":
         print("Best validation accuracy:", best_accuracy)
 
         model.load_state_dict(torch.load(checkpoint_path, map_location=device))
-        mlflow.pytorch.log_model(model, name="model", serialization_format="pickle")
+        mlflow.pytorch.log_model(model, name="model", serialization_format="pickle", registered_model_name="covid-ct-classifier")
         model.to(device)
         
 

@@ -6,18 +6,18 @@ Ein binärer Bildklassifikator, der vorhersagt, ob eine CT-Aufnahme der Lunge An
 
 ## Ergebnisse
 
-Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, Learning Rate 0,0001, bester Checkpoint nach Validierungsgenauigkeit), einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
+Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, Learning Rate 0,0001, bester Checkpoint nach Validierungsgenauigkeit), registriert in der MLflow Model Registry als `covid-ct-classifier` Version 1 und einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
 
 | Kennzahl | Wert |
 | --- | --- |
-| Test-Accuracy | 98,9 % (369 von 373) |
-| Sensitivität (COVID gefunden) | 98,9 % (186 von 188) |
-| Spezifität (Non-COVID erkannt) | 98,9 % (183 von 185) |
-| Precision (COVID) | 98,9 % (186 von 188) |
+| Test-Accuracy | 98,1 % (366 von 373) |
+| Sensitivität (COVID gefunden) | 99,5 % (187 von 188) |
+| Spezifität (Non-COVID erkannt) | 96,8 % (179 von 185) |
+| Precision (COVID) | 96,9 % (187 von 193) |
 
 ![Confusion Matrix](reports/confusion_matrix.png)
 
-Das Modell hat 2 COVID-Fälle übersehen (False Negatives) und 2 Fehlalarme ausgelöst (False Positives).
+Das Modell hat 1 COVID-Fall übersehen (False Negative) und 6 Fehlalarme ausgelöst (False Positives).
 
 ### Eingefrorener Backbone vs. Fine-Tuning
 
@@ -26,7 +26,7 @@ Das Modell hat 2 COVID-Fälle übersehen (False Negatives) und 2 Fehlalarme ausg
 | Backbone eingefroren, nur die neue Klassifikationsschicht trainiert | 5 | 0,793 |
 | Gesamtes Netz per Fine-Tuning trainiert | 5 | 0,858 |
 | Gesamtes Netz per Fine-Tuning trainiert, Learning Rate 0,001 | 15 | 0,957 (beste Epoche), 0,952 auf dem Test-Set |
-| Gesamtes Netz per Fine-Tuning trainiert, Learning Rate 0,0001 (finales Modell) | 15 | 0,992 (beste Epoche), 0,989 auf dem Test-Set |
+| Gesamtes Netz per Fine-Tuning trainiert, Learning Rate 0,0001 | 15 | 0,992 (beste Epoche), 0,989 auf dem Test-Set |
 
 Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind nicht auf graue CT-Schnittbilder zugeschnitten, und durch das Anpassen des Netzes hat sich das Ergebnis verbessert.
 
@@ -40,6 +40,8 @@ Mit der ursprünglichen Learning Rate von 0,001 schwankte die Validierungs-Accur
 | 0,0001 | 0,917 bis 0,992, steigt gleichmäßig | 0,992 | 98,9 % |
 
 Die Vermutung hat sich bestätigt: Mit 0,0001 ist der Verlauf deutlich stabiler und das Ergebnis auf dem Test-Set besser. Deshalb nutzt das finale Modell diese Learning Rate.
+
+Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert, diesmal mit Speicherung in MLflow und Registrierung in der Model Registry. Weil Initialisierung der neuen Schicht, Augmentation und Reihenfolge der Batches zufällig sind, weichen die Zahlen leicht vom Vergleichslauf ab (98,1 % statt 98,9 % Test-Accuracy).
 
 ## Datensatz
 
@@ -82,6 +84,7 @@ Die Vermutung hat sich bestätigt: Mit 0,0001 ist der Verlauf deutlich stabiler 
 │   └── confusion_matrix.png # Ergebnisgrafik
 ├── data/                    # Datensatz (nicht in Git, wird von load_data.py angelegt)
 ├── mlflow.db                # MLflow-Protokoll aller Läufe (nicht in Git, wird beim Training angelegt)
+├── mlruns/                  # von MLflow gespeicherte Modelle (nicht in Git)
 ├── Dockerfile               # Container für Auswertung und Training
 ├── requirements.txt
 └── README.md
@@ -115,6 +118,8 @@ mlflow ui --port 5001
 ```
 
 Danach im Browser `http://127.0.0.1:5001` öffnen. Dort lassen sich die Läufe auswählen und ihre Kurven (Loss, Validierungs-Accuracy) direkt vergleichen. Port 5001 statt des Standards 5000, weil macOS Port 5000 oft schon belegt.
+
+Am Ende jedes Laufs wird das beste Modell zusätzlich in MLflow gespeichert und in der **Model Registry** unter `covid-ct-classifier` als neue Version registriert. Zu jeder Version ist damit nachvollziehbar, aus welchem Lauf sie stammt und mit welchen Einstellungen sie trainiert wurde. Die Versionen findet man in der Oberfläche unter dem Tab **Models**.
 
 
 ### Mit Docker
@@ -151,7 +156,7 @@ Auf der CPU dauert das deutlich länger als auf einer GPU.
 
 - **Keine Patienten-IDs im Datensatz.** Der Split erfolgt zufällig pro Bild, deshalb können sehr ähnliche Schnitte desselben Patienten sowohl im Trainings- als auch im Test-Set liegen. Die berichtete Test-Accuracy ist daher vermutlich optimistischer, als sie bei komplett neuen Patienten wäre.
 - **Ein einzelner Datensatz, keine externe Validierung.** Das Modell wurde nicht an CT-Aufnahmen aus anderen Kliniken oder von anderen Geräten getestet. Dort wäre die Leistung wahrscheinlich geringer.
-- **Übersehene Fälle wiegen schwerer.** Im medizinischen Kontext sind False Negatives der kritischere Fehler. Das Modell hat im Test-Set 2 von 188 COVID-Fällen übersehen.
+- **Übersehene Fälle wiegen schwerer.** Im medizinischen Kontext sind False Negatives der kritischere Fehler. Das Modell hat im Test-Set 1 von 188 COVID-Fällen übersehen.
 
 ## Mögliche nächste Schritte
 
