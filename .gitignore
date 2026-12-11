@@ -6,8 +6,9 @@ venv/
 
 
 *.pth
+!model/data/model.pth
 
-data/
+/data/
 dataset/
 
 

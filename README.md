@@ -6,11 +6,30 @@ Ein binärer Bildklassifikator, der vorhersagt, ob eine CT-Aufnahme der Lunge An
 
 > **Hinweis:** Dies ist ein Lern- und Portfolio-Projekt. Es ist kein Medizinprodukt und darf nicht zur Diagnose verwendet werden.
 
-**Inhalt:** [Anleitung: Projekt Schritt für Schritt starten](#anleitung-projekt-schritt-für-schritt-starten) · [Ergebnisse](#ergebnisse) · [Vorgehen](#vorgehen) · [Projektstruktur](#projektstruktur) · [Einzelne Befehle im Detail](#ausführen) · [Einschränkungen](#einschränkungen)
+**Inhalt:** [Schnellstart](#schnellstart-ausprobieren-ohne-training) · [Anleitung: Projekt Schritt für Schritt starten](#anleitung-projekt-schritt-für-schritt-starten) · [Ergebnisse](#ergebnisse) · [Vorgehen](#vorgehen) · [Projektstruktur](#projektstruktur) · [Einzelne Befehle im Detail](#ausführen) · [Einschränkungen](#einschränkungen)
+
+## Schnellstart: ausprobieren ohne Training
+
+Das Repository enthält ein fertig trainiertes Modell im Ordner `model/`. Zum Ausprobieren braucht man deshalb nur Git und **gestartetes** Docker Desktop, kein Python, keinen Datensatz und kein Training.
+
+```bash
+git clone https://github.com/KelianSchulz/covid-ct-classification.git
+cd covid-ct-classification
+docker compose up --build
+```
+
+Beim ersten Mal wird das Docker-Image gebaut, das dauert einige Minuten. Danach:
+
+1. Im Browser `http://127.0.0.1:8000/docs` öffnen
+2. `POST /predict` aufklappen und auf **Try it out** klicken
+3. Bei `file` eines der Beispielbilder aus dem Ordner `examples/` auswählen
+4. Auf **Execute** klicken
+
+Beenden mit `Ctrl + C` und anschließend `docker compose down`.
 
 ## Anleitung: Projekt Schritt für Schritt starten
 
-Diese Anleitung führt vom leeren Rechner bis zur ersten Vorhersage über die API. Alle Befehle werden im Terminal ausgeführt, ab Schritt 1 immer aus dem Projektordner heraus.
+Diese Anleitung ist für alle, die das Modell **selbst trainieren** wollen. Sie führt vom leeren Rechner über Datensatz, Training und MLflow bis zur ersten Vorhersage mit dem eigenen Modell. Alle Befehle werden im Terminal ausgeführt, ab Schritt 1 immer aus dem Projektordner heraus.
 
 ### Voraussetzungen
 
@@ -89,13 +108,13 @@ Gibt Precision, Recall und Accuracy auf dem Test-Set aus und speichert die Confu
 
 ### Schritt 9: Gesamtes System starten
 
-In **Terminal 1** den laufenden Server mit `Ctrl + C` stoppen und dann beide Container zusammen starten:
+In **Terminal 1** den laufenden Server mit `Ctrl + C` stoppen und dann beide Container zusammen starten. Damit die API **das eigene, gerade trainierte Modell** vom MLflow-Server lädt und nicht das mitgelieferte aus `model/`, gibt man die Modell-Adresse mit:
 
 ```bash
-docker compose up
+MODEL_URI=models:/covid-ct-classifier/1 docker compose up
 ```
 
-Jetzt laufen der MLflow-Server und die API.
+Jetzt laufen der MLflow-Server und die API mit dem eigenen Modell. Ohne `MODEL_URI=...` nutzt die API das mitgelieferte Modell wie im Schnellstart.
 
 ### Schritt 10: Vorhersage ausprobieren
 
@@ -130,22 +149,22 @@ docker compose down
 | `command not found: python` | Auf macOS heißt der Befehl außerhalb der Umgebung `python3`. Nach Schritt 2 funktioniert `python`. |
 | `failed to connect to the docker API` | Docker Desktop ist nicht gestartet. App öffnen und warten, bis die Engine läuft. |
 | `port is already allocated` | Port 5001 oder 8000 ist belegt, zum Beispiel durch ein noch laufendes `mlflow ui` oder `uvicorn`. Diese Prozesse beenden. |
-| API startet neu mit Fehler beim Laden des Modells | Es wurde noch kein Modell auf den Server trainiert. Schritt 6 und 7 ausführen. |
+| API meldet bei `/predict` einen Fehler beim Laden des Modells | Mit `MODEL_URI=models:/...` gestartet, aber es liegt noch kein Modell auf dem Server. Schritt 6 und 7 ausführen oder ohne `MODEL_URI` starten (mitgeliefertes Modell). |
 
 ## Ergebnisse
 
-Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, Learning Rate 0,0001, bester Checkpoint nach Validierungsgenauigkeit), registriert in der MLflow Model Registry als `covid-ct-classifier` Version 1 und einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
+Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, Learning Rate 0,0001, bester Checkpoint nach Validierungsgenauigkeit), registriert in der MLflow Model Registry als `covid-ct-classifier` Version 1, mitgeliefert im Ordner `model/` und einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
 
 | Kennzahl | Wert |
 | --- | --- |
-| Test-Accuracy | 98,1 % (366 von 373) |
-| Sensitivität (COVID gefunden) | 99,5 % (187 von 188) |
-| Spezifität (Non-COVID erkannt) | 96,8 % (179 von 185) |
-| Precision (COVID) | 96,9 % (187 von 193) |
+| Test-Accuracy | 98,4 % (367 von 373) |
+| Sensitivität (COVID gefunden) | 98,9 % (186 von 188) |
+| Spezifität (Non-COVID erkannt) | 97,8 % (181 von 185) |
+| Precision (COVID) | 97,9 % (186 von 190) |
 
 ![Confusion Matrix](reports/confusion_matrix.png)
 
-Das Modell hat 1 COVID-Fall übersehen (False Negative) und 6 Fehlalarme ausgelöst (False Positives).
+Das Modell hat 2 COVID-Fälle übersehen (False Negatives) und 4 Fehlalarme ausgelöst (False Positives).
 
 ### Eingefrorener Backbone vs. Fine-Tuning
 
@@ -169,11 +188,11 @@ Mit der ursprünglichen Learning Rate von 0,001 schwankte die Validierungs-Accur
 
 Die Vermutung hat sich bestätigt: Mit 0,0001 ist der Verlauf deutlich stabiler und das Ergebnis auf dem Test-Set besser. Deshalb nutzt das finale Modell diese Learning Rate.
 
-Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert, diesmal mit Speicherung in MLflow und Registrierung in der Model Registry. Weil Initialisierung der neuen Schicht, Augmentation und Reihenfolge der Batches zufällig sind, weichen die Zahlen leicht vom Vergleichslauf ab (98,1 % statt 98,9 % Test-Accuracy).
+Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert, diesmal mit Speicherung in MLflow und Registrierung in der Model Registry. Weil Initialisierung der neuen Schicht, Augmentation und Reihenfolge der Batches zufällig sind, weichen die Zahlen leicht vom Vergleichslauf ab (98,4 % statt 98,9 % Test-Accuracy).
 
 ## Datensatz
 
-[SARS-CoV-2 CT scan dataset](https://www.kaggle.com/datasets/plameneduardo/sarscov2-ctscan-dataset) von Kaggle: etwa 2.500 CT-Bilder in zwei Klassen (COVID und Non-COVID) als PNG-Dateien.
+[SARS-CoV-2 CT scan dataset](https://www.kaggle.com/datasets/plameneduardo/sarscov2-ctscan-dataset) von Kaggle: etwa 2.500 CT-Bilder in zwei Klassen (COVID und Non-COVID) als PNG-Dateien. Die beiden Bilder in `examples/` stammen aus dem Test-Set dieses Datensatzes.
 
 - Aufteilung: 70 % Training, 15 % Validierung, 15 % Test
 - Der Split ist stratifiziert (in jeder Menge gleiches Klassenverhältnis) und nutzt `random_state=42`, ist also reproduzierbar
@@ -220,6 +239,8 @@ Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert
 ├── Dockerfile               # Image für Training, Auswertung, API und MLflow-Server
 ├── docker-compose.yml       # startet MLflow-Server und API zusammen
 ├── mlflow_server/           # Daten des MLflow-Servers aus Docker Compose (nicht in Git)
+├── model/                   # mitgeliefertes, fertig trainiertes Modell im MLflow-Format (für den Schnellstart)
+├── examples/                # zwei Beispielbilder aus dem Test-Set zum Ausprobieren der API
 ├── requirements.txt         # Abhängigkeiten für Training, Auswertung und API
 ├── requirements-dev.txt     # zusätzlich zum Entwickeln: pytest, httpx
 ├── pytest.ini               # pytest-Konfiguration
@@ -305,7 +326,7 @@ Unter `http://127.0.0.1:8000/docs` erzeugt FastAPI automatisch eine Testseite, a
 | Service | Aufgabe | Erreichbar unter |
 | --- | --- | --- |
 | `mlflow` | MLflow-Tracking-Server mit Model Registry, speichert alles in `mlflow_server/` | `http://127.0.0.1:5001` |
-| `api` | FastAPI-Service, lädt `covid-ct-classifier` Version 1 vom MLflow-Server | `http://127.0.0.1:8000/docs` |
+| `api` | FastAPI-Service, lädt das Modell aus `MODEL_URI` (Standard: mitgeliefertes Modell in `model/`) | `http://127.0.0.1:8000/docs` |
 
 ```bash
 docker compose up --build
@@ -319,6 +340,15 @@ Damit ein Modell auf dem Server landet, wird das Training einmal gegen den laufe
 docker compose up mlflow                                      # Terminal 1
 MLFLOW_TRACKING_URI=http://127.0.0.1:5001 python src/train.py  # Terminal 2
 ```
+
+**Woher die API ihr Modell nimmt**, steuert die Umgebungsvariable `MODEL_URI`:
+
+| `MODEL_URI` | Quelle | Wann sinnvoll |
+| --- | --- | --- |
+| nicht gesetzt (Standard in Docker Compose: `/app/model`) | mitgeliefertes Modell aus `model/` | Ausprobieren ohne Training |
+| `models:/covid-ct-classifier/1` | Model Registry auf dem MLflow-Server | eigenes trainiertes Modell nutzen |
+
+Das mitgelieferte Modell ist eine Kopie von `covid-ct-classifier` Version 1 (Test-Accuracy 98,4 %). In einem echten Produktivsystem würde man Modelle nicht in Git ablegen, sondern nur in der Registry bzw. einem Artifact Store. Für ein Demo-Projekt ist das Mitliefern bewusst gewählt, damit man es ohne Training starten kann.
 
 Der Server ist mit `--allowed-hosts` gestartet, damit er neben `localhost` auch Anfragen an den internen Namen `mlflow` beantwortet. Neuere MLflow-Versionen blocken unbekannte Host-Namen sonst zum Schutz vor DNS-Rebinding-Angriffen.
 
@@ -356,7 +386,7 @@ Auf der CPU dauert das deutlich länger als auf einer GPU.
 
 - **Keine Patienten-IDs im Datensatz.** Der Split erfolgt zufällig pro Bild, deshalb können sehr ähnliche Schnitte desselben Patienten sowohl im Trainings- als auch im Test-Set liegen. Die berichtete Test-Accuracy ist daher vermutlich optimistischer, als sie bei komplett neuen Patienten wäre.
 - **Ein einzelner Datensatz, keine externe Validierung.** Das Modell wurde nicht an CT-Aufnahmen aus anderen Kliniken oder von anderen Geräten getestet. Dort wäre die Leistung wahrscheinlich geringer.
-- **Übersehene Fälle wiegen schwerer.** Im medizinischen Kontext sind False Negatives der kritischere Fehler. Das Modell hat im Test-Set 1 von 188 COVID-Fällen übersehen.
+- **Übersehene Fälle wiegen schwerer.** Im medizinischen Kontext sind False Negatives der kritischere Fehler. Das Modell hat im Test-Set 2 von 188 COVID-Fällen übersehen.
 
 ## Mögliche nächste Schritte
 

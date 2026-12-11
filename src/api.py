@@ -1,11 +1,12 @@
 import io
+import os
 import torch
 from fastapi import FastAPI, UploadFile, File
 from PIL import Image
 import mlflow
 from image_processing import prepare_image
 
-MODEL_URI = "models:/covid-ct-classifier/1"
+MODEL_URI = os.environ.get("MODEL_URI", "models:/covid-ct-classifier/1")
 CLASS_NAMES = ["non-COVID", "COVID"]
 
 
