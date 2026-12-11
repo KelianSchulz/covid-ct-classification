@@ -59,12 +59,13 @@ def train(model, loader, val_loader, loss_function, optimizer, device, num_epoch
         avg_loss = total_loss / len(loader)
         val_accuracy = evaluate(model, val_loader, device)
         print("Epoch", epochs + 1, "| avg loss:", avg_loss, "| val accuracy:", val_accuracy)
-
+        mlflow.log_metric("train_loss", avg_loss, step=epochs)
+        mlflow.log_metric("val_acc", val_accuracy, step=epochs)
         if val_accuracy > best_val_acc:
             best_val_acc = val_accuracy
             torch.save(model.state_dict(), checkpoint_path)
             print("Best model saved")
-
+            
     return best_val_acc
 
 
@@ -74,7 +75,7 @@ def evaluate(model, loader, device):
     model.eval()
     correct = 0
     total = 0
-
+  
     with torch.no_grad():
         for images, labels in loader:
             images = images.to(device)
@@ -95,6 +96,7 @@ if __name__ == "__main__":
     with mlflow.start_run():
         mlflow.log_param("learning_rate", LEARNING_RATE)
         mlflow.log_param("num_epochs", NUM_EPOCHS)
+
         best_accuracy = train(model, train_loader, val_loader, loss_function, optimizer, device, NUM_EPOCHS)
         print("Best validation accuracy:", best_accuracy)
 
@@ -103,3 +105,6 @@ if __name__ == "__main__":
 
         test_accuracy = evaluate(model, test_loader, device)
         print("Test accuracy:", test_accuracy)
+
+        mlflow.log_metric("best_val_accuracy", best_accuracy)
+        mlflow.log_metric("test_accuracy", test_accuracy)
