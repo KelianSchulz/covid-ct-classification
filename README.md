@@ -6,18 +6,18 @@ Ein binärer Bildklassifikator, der vorhersagt, ob eine CT-Aufnahme der Lunge An
 
 ## Ergebnisse
 
-Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, bester Checkpoint nach Validierungsgenauigkeit), einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
+Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, Learning Rate 0,0001, bester Checkpoint nach Validierungsgenauigkeit), einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
 
 | Kennzahl | Wert |
 | --- | --- |
-| Test-Accuracy | 96,8 % |
-| Sensitivität (COVID gefunden) | 95,7 % (180 von 188) |
-| Spezifität (Non-COVID erkannt) | 97,8 % (181 von 185) |
-| Precision (COVID) | 97,8 % (180 von 184) |
+| Test-Accuracy | 98,9 % (369 von 373) |
+| Sensitivität (COVID gefunden) | 98,9 % (186 von 188) |
+| Spezifität (Non-COVID erkannt) | 98,9 % (183 von 185) |
+| Precision (COVID) | 98,9 % (186 von 188) |
 
 ![Confusion Matrix](reports/confusion_matrix.png)
 
-Das Modell hat 8 COVID-Fälle übersehen (False Negatives) und 4 Fehlalarme ausgelöst (False Positives).
+Das Modell hat 2 COVID-Fälle übersehen (False Negatives) und 2 Fehlalarme ausgelöst (False Positives).
 
 ### Eingefrorener Backbone vs. Fine-Tuning
 
@@ -25,9 +25,21 @@ Das Modell hat 8 COVID-Fälle übersehen (False Negatives) und 4 Fehlalarme ausg
 | --- | --- | --- |
 | Backbone eingefroren, nur die neue Klassifikationsschicht trainiert | 5 | 0,793 |
 | Gesamtes Netz per Fine-Tuning trainiert | 5 | 0,858 |
-| Gesamtes Netz per Fine-Tuning trainiert (finales Modell) | 15 | 0,962 (beste Epoche), 0,968 auf dem Test-Set |
+| Gesamtes Netz per Fine-Tuning trainiert, Learning Rate 0,001 | 15 | 0,957 (beste Epoche), 0,952 auf dem Test-Set |
+| Gesamtes Netz per Fine-Tuning trainiert, Learning Rate 0,0001 (finales Modell) | 15 | 0,992 (beste Epoche), 0,989 auf dem Test-Set |
 
 Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind nicht auf graue CT-Schnittbilder zugeschnitten, und durch das Anpassen des Netzes hat sich das Ergebnis verbessert.
+
+### Learning Rate 0,001 vs. 0,0001 (mit MLflow verglichen)
+
+Mit der ursprünglichen Learning Rate von 0,001 schwankte die Validierungs-Accuracy stark zwischen den Epochen. Meine Vermutung war, dass die Schritte beim Fine-Tuning zu groß sind und eine kleinere Learning Rate zu einem ruhigeren Training führt. Um das zu prüfen, habe ich beide Varianten unter sonst gleichen Bedingungen nacheinander trainiert und Parameter und Metriken jedes Laufs mit MLflow protokolliert.
+
+| Learning Rate | Validierungs-Accuracy über 15 Epochen | Beste Epoche | Test-Accuracy |
+| --- | --- | --- | --- |
+| 0,001 | 0,766 bis 0,957, springt stark | 0,957 | 95,2 % |
+| 0,0001 | 0,917 bis 0,992, steigt gleichmäßig | 0,992 | 98,9 % |
+
+Die Vermutung hat sich bestätigt: Mit 0,0001 ist der Verlauf deutlich stabiler und das Ergebnis auf dem Test-Set besser. Deshalb nutzt das finale Modell diese Learning Rate.
 
 ## Datensatz
 
@@ -49,7 +61,8 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
    - ResNet18 mit ImageNet-Gewichten
    - Die letzte Fully-Connected-Schicht wird durch eine neue Schicht mit 2 Ausgängen ersetzt
 3. **Training** (`src/train.py`)
-   - Loss: Cross Entropy, Optimizer: Adam (Learning Rate 0,001)
+   - Loss: Cross Entropy, Optimizer: Adam (Learning Rate 0,0001, siehe Vergleich oben)
+   - Parameter (Learning Rate, Epochen) und Metriken (Loss und Validierungs-Accuracy pro Epoche, Test-Accuracy) jedes Laufs werden mit MLflow protokolliert
    - Validierung nach jeder Epoche, das beste Modell nach Validierungs-Accuracy wird in `best_model.pth` gespeichert
 4. **Auswertung** (`src/evaluate_model.py`)
    - Lädt den besten Checkpoint und wertet einmalig auf dem Test-Set aus
@@ -63,11 +76,12 @@ Das Entsperren des Backbones hat deutlich geholfen: Die ImageNet-Merkmale sind n
 │   ├── load_data.py         # Datensatz von Kaggle nach data/ laden
 │   ├── preprocess.py        # Dateien finden, Split, Transforms, Dataset, DataLoader
 │   ├── model.py             # ResNet18 mit neuer Klassifikationsschicht
-│   ├── train.py             # Trainingsschleife mit Validierung und Checkpoint
+│   ├── train.py             # Trainingsschleife mit Validierung, Checkpoint und MLflow-Tracking
 │   └── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
 ├── reports/                 # Ergebnisse
 │   └── confusion_matrix.png # Ergebnisgrafik
 ├── data/                    # Datensatz (nicht in Git, wird von load_data.py angelegt)
+├── mlflow.db                # MLflow-Protokoll aller Läufe (nicht in Git, wird beim Training angelegt)
 ├── Dockerfile               # Container für Auswertung und Training
 ├── requirements.txt
 └── README.md
@@ -91,6 +105,16 @@ Die Ordner lassen sich über Umgebungsvariablen anpassen:
 | `REPORTS_DIR` | `reports` | Ergebnisgrafiken (Confusion Matrix) |
 
 Alle Befehle werden aus dem Projektordner heraus gestartet. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
+
+### Experimente ansehen (MLflow)
+
+Jeder Trainingslauf wird automatisch im MLflow-Experiment `covid-ct-classification` gespeichert und nach seiner Learning Rate benannt (zum Beispiel `lr_0.0001`). Die Oberfläche startet man mit:
+
+```bash
+mlflow ui --port 5001
+```
+
+Danach im Browser `http://127.0.0.1:5001` öffnen. Dort lassen sich die Läufe auswählen und ihre Kurven (Loss, Validierungs-Accuracy) direkt vergleichen. Port 5001 statt des Standards 5000, weil macOS Port 5000 oft schon belegt.
 
 
 ### Mit Docker
@@ -127,12 +151,10 @@ Auf der CPU dauert das deutlich länger als auf einer GPU.
 
 - **Keine Patienten-IDs im Datensatz.** Der Split erfolgt zufällig pro Bild, deshalb können sehr ähnliche Schnitte desselben Patienten sowohl im Trainings- als auch im Test-Set liegen. Die berichtete Test-Accuracy ist daher vermutlich optimistischer, als sie bei komplett neuen Patienten wäre.
 - **Ein einzelner Datensatz, keine externe Validierung.** Das Modell wurde nicht an CT-Aufnahmen aus anderen Kliniken oder von anderen Geräten getestet. Dort wäre die Leistung wahrscheinlich geringer.
-- **Unruhige Validierungskurve.** Die Validierungs-Accuracy schwankte zwischen den Epochen (zum Beispiel 0,74 in Epoche 5 und 0,83 in Epoche 11). Eine kleinere Learning Rate beim Fine-Tuning würde vermutlich zu einer ruhigeren Kurve führen. Deshalb wird der beste Checkpoint gespeichert und nicht einfach die letzte Epoche verwendet.
-- **Übersehene Fälle wiegen schwerer.** Im medizinischen Kontext sind False Negatives der kritischere Fehler. Das Modell hat im Test-Set 8 von 188 COVID-Fällen übersehen.
+- **Übersehene Fälle wiegen schwerer.** Im medizinischen Kontext sind False Negatives der kritischere Fehler. Das Modell hat im Test-Set 2 von 188 COVID-Fällen übersehen.
 
 ## Mögliche nächste Schritte
 
 - Gruppenbasierter Split, der ähnliche Schnitte zusammenhält (zum Beispiel durch Clustering von Bild-Embeddings)
 - Auswertung auf einem zweiten, unabhängigen CT-Datensatz
-- Kleinere Learning Rate beim Fine-Tuning und Vergleich mehrerer Läufe
 - Grad-CAM-Visualisierungen, um zu prüfen, ob das Modell auf Lungengewebe achtet und nicht auf Bildartefakte

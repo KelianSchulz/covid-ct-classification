@@ -10,7 +10,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 checkpoint_path = os.path.join(OUTPUT_DIR, "best_model.pth")
 
-LEARNING_RATE = 0.001
+LEARNING_RATE = 0.0001
 NUM_EPOCHS = 15
 
 if torch.cuda.is_available():
@@ -93,7 +93,7 @@ def evaluate(model, loader, device):
 if __name__ == "__main__":
     mlflow.set_experiment("covid-ct-classification")
 
-    with mlflow.start_run():
+    with mlflow.start_run(run_name=f"lr_{LEARNING_RATE}"):
         mlflow.log_param("learning_rate", LEARNING_RATE)
         mlflow.log_param("num_epochs", NUM_EPOCHS)
 
