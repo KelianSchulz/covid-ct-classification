@@ -1,5 +1,7 @@
 # COVID-19-Klassifikation aus CT-Aufnahmen
 
+[![Tests](https://github.com/KelianSchulz/covid-ct-classification/actions/workflows/tests.yml/badge.svg)](https://github.com/KelianSchulz/covid-ct-classification/actions/workflows/tests.yml)
+
 Ein binärer Bildklassifikator, der vorhersagt, ob eine CT-Aufnahme der Lunge Anzeichen von COVID-19 zeigt oder nicht. Umgesetzt mit PyTorch und Transfer Learning (ResNet18, vortrainiert auf ImageNet).
 
 > **Hinweis:** Dies ist ein Lern- und Portfolio-Projekt. Es ist kein Medizinprodukt und darf nicht zur Diagnose verwendet werden.
@@ -80,7 +82,10 @@ Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert
 │   ├── model.py             # ResNet18 mit neuer Klassifikationsschicht
 │   ├── train.py             # Trainingsschleife mit Validierung, Checkpoint und MLflow-Tracking
 │   ├── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
+│   ├── image_processing.py  # Vorbereitung eines einzelnen Bildes für die Vorhersage
 │   └── api.py               # FastAPI-Service: lädt das Modell aus der Registry, Endpoint /predict
+├── tests/                   # automatische Tests mit pytest
+├── .github/workflows/       # GitHub Actions: führt die Tests bei jedem Push aus
 ├── reports/                 # Ergebnisse
 │   └── confusion_matrix.png # Ergebnisgrafik
 ├── data/                    # Datensatz (nicht in Git, wird von load_data.py angelegt)
@@ -89,7 +94,9 @@ Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert
 ├── Dockerfile               # Image für Training, Auswertung, API und MLflow-Server
 ├── docker-compose.yml       # startet MLflow-Server und API zusammen
 ├── mlflow_server/           # Daten des MLflow-Servers aus Docker Compose (nicht in Git)
-├── requirements.txt
+├── requirements.txt         # Abhängigkeiten für Training, Auswertung und API
+├── requirements-dev.txt     # zusätzlich zum Entwickeln: pytest, httpx
+├── pytest.ini               # pytest-Konfiguration
 └── README.md
 ```
 
@@ -111,6 +118,20 @@ Die Ordner lassen sich über Umgebungsvariablen anpassen:
 | `REPORTS_DIR` | `reports` | Ergebnisgrafiken (Confusion Matrix) |
 
 Alle Befehle werden aus dem Projektordner heraus gestartet. Das Gerät wird automatisch gewählt (CUDA, Apple MPS oder CPU).
+
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+| Test | Prüft |
+| --- | --- |
+| `tests/test_image_processing.py` | Ein beliebiges Bild wird in die Form gebracht, die das Modell erwartet (`1 x 3 x 224 x 224`) |
+| `tests/test_api.py` | Der Endpoint `/health` antwortet mit Status 200 |
+
+Die Tests brauchen weder den Datensatz noch einen MLflow-Server. Die API lädt das Modell erst bei der ersten Anfrage an `/predict` (Lazy Loading), deshalb lässt sie sich auch ohne Modell starten und testen. Bei jedem Push führt GitHub Actions die Tests automatisch auf einem frischen Linux-Rechner aus (Badge oben).
 
 ### Experimente ansehen (MLflow)
 
