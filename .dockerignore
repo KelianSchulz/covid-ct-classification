@@ -4,3 +4,7 @@ __pycache__/
 *.png
 data/
 output/
+.venv/
+mlruns/
+mlflow.db
+mlflow_server/

@@ -86,7 +86,9 @@ Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert
 ├── data/                    # Datensatz (nicht in Git, wird von load_data.py angelegt)
 ├── mlflow.db                # MLflow-Protokoll aller Läufe (nicht in Git, wird beim Training angelegt)
 ├── mlruns/                  # von MLflow gespeicherte Modelle (nicht in Git)
-├── Dockerfile               # Container für Auswertung und Training
+├── Dockerfile               # Image für Training, Auswertung, API und MLflow-Server
+├── docker-compose.yml       # startet MLflow-Server und API zusammen
+├── mlflow_server/           # Daten des MLflow-Servers aus Docker Compose (nicht in Git)
 ├── requirements.txt
 └── README.md
 ```
@@ -147,7 +149,31 @@ Ein hochgeladenes Bild wird genauso vorbereitet wie im Training (224 x 224, Imag
 
 Unter `http://127.0.0.1:8000/docs` erzeugt FastAPI automatisch eine Testseite, auf der man `/predict` direkt mit einem eigenen Bild ausprobieren kann.
 
-### Mit Docker
+### Komplettes System mit Docker Compose
+
+`docker-compose.yml` startet zwei Container, die zusammenarbeiten:
+
+| Service | Aufgabe | Erreichbar unter |
+| --- | --- | --- |
+| `mlflow` | MLflow-Tracking-Server mit Model Registry, speichert alles in `mlflow_server/` | `http://127.0.0.1:5001` |
+| `api` | FastAPI-Service, lädt `covid-ct-classifier` Version 1 vom MLflow-Server | `http://127.0.0.1:8000/docs` |
+
+```bash
+docker compose up --build
+```
+
+Die API findet den Server im internen Docker-Netzwerk über den Service-Namen (`MLFLOW_TRACKING_URI=http://mlflow:5000`). Deshalb ist in `api.py` keine Adresse fest eingetragen, und derselbe Code läuft lokal wie im Container.
+
+Damit ein Modell auf dem Server landet, wird das Training einmal gegen den laufenden Server ausgeführt. Das Modell wird dabei an den Server übertragen und dort registriert:
+
+```bash
+docker compose up mlflow                                      # Terminal 1
+MLFLOW_TRACKING_URI=http://127.0.0.1:5001 python src/train.py  # Terminal 2
+```
+
+Der Server ist mit `--allowed-hosts` gestartet, damit er neben `localhost` auch Anfragen an den internen Namen `mlflow` beantwortet. Neuere MLflow-Versionen blocken unbekannte Host-Namen sonst zum Schutz vor DNS-Rebinding-Angriffen.
+
+### Mit Docker (nur Auswertung)
 
 Muss man weder Python noch PyTorch selbst einrichten. Das Image enthält nur den Code und die Abhängigkeiten. Den Datensatz hängt man beim Start als Ordner ein, und die Ergebnisse landen in `output/` auf dem Rechner.
 

@@ -50,5 +50,5 @@ def predict(file: UploadFile = File(...)):
 
     return {
         "prediction": CLASS_NAMES[predicted_index],
-        "probability": round(probability, 4),
+        "probability": round(probability, 4)
     }
