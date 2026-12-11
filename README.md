@@ -79,7 +79,8 @@ Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert
 │   ├── preprocess.py        # Dateien finden, Split, Transforms, Dataset, DataLoader
 │   ├── model.py             # ResNet18 mit neuer Klassifikationsschicht
 │   ├── train.py             # Trainingsschleife mit Validierung, Checkpoint und MLflow-Tracking
-│   └── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
+│   ├── evaluate_model.py    # Test-Auswertung, Confusion-Matrix-Plot
+│   └── api.py               # FastAPI-Service: lädt das Modell aus der Registry, Endpoint /predict
 ├── reports/                 # Ergebnisse
 │   └── confusion_matrix.png # Ergebnisgrafik
 ├── data/                    # Datensatz (nicht in Git, wird von load_data.py angelegt)
@@ -121,6 +122,30 @@ Danach im Browser `http://127.0.0.1:5001` öffnen. Dort lassen sich die Läufe a
 
 Am Ende jedes Laufs wird das beste Modell zusätzlich in MLflow gespeichert und in der **Model Registry** unter `covid-ct-classifier` als neue Version registriert. Zu jeder Version ist damit nachvollziehbar, aus welchem Lauf sie stammt und mit welchen Einstellungen sie trainiert wurde. Die Versionen findet man in der Oberfläche unter dem Tab **Models**.
 
+
+### Modell als API bereitstellen (FastAPI)
+
+`src/api.py` lädt beim Start das registrierte Modell `covid-ct-classifier` (Version 1) aus der MLflow Model Registry und stellt es als Web-API bereit:
+
+```bash
+uvicorn src.api:app --reload
+```
+
+| Endpoint | Methode | Funktion |
+| --- | --- | --- |
+| `/health` | GET | Prüft, ob die API läuft |
+| `/predict` | POST | Nimmt ein CT-Bild entgegen und gibt die vorhergesagte Klasse mit Wahrscheinlichkeit zurück |
+
+Ein hochgeladenes Bild wird genauso vorbereitet wie im Training (224 x 224, ImageNet-Normalisierung). Beispielantwort:
+
+```json
+{
+  "prediction": "COVID",
+  "probability": 0.9987
+}
+```
+
+Unter `http://127.0.0.1:8000/docs` erzeugt FastAPI automatisch eine Testseite, auf der man `/predict` direkt mit einem eigenen Bild ausprobieren kann.
 
 ### Mit Docker
 
