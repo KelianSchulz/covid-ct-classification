@@ -6,6 +6,132 @@ Ein binärer Bildklassifikator, der vorhersagt, ob eine CT-Aufnahme der Lunge An
 
 > **Hinweis:** Dies ist ein Lern- und Portfolio-Projekt. Es ist kein Medizinprodukt und darf nicht zur Diagnose verwendet werden.
 
+**Inhalt:** [Anleitung: Projekt Schritt für Schritt starten](#anleitung-projekt-schritt-für-schritt-starten) · [Ergebnisse](#ergebnisse) · [Vorgehen](#vorgehen) · [Projektstruktur](#projektstruktur) · [Einzelne Befehle im Detail](#ausführen) · [Einschränkungen](#einschränkungen)
+
+## Anleitung: Projekt Schritt für Schritt starten
+
+Diese Anleitung führt vom leeren Rechner bis zur ersten Vorhersage über die API. Alle Befehle werden im Terminal ausgeführt, ab Schritt 1 immer aus dem Projektordner heraus.
+
+### Voraussetzungen
+
+| Was | Wofür |
+| --- | --- |
+| Git | Repository herunterladen |
+| Python 3.11 oder neuer | Daten laden, trainieren, testen |
+| Docker Desktop, **gestartet** | MLflow-Server und API als Container |
+
+### Schritt 1: Repository herunterladen
+
+```bash
+git clone https://github.com/KelianSchulz/covid-ct-classification.git
+cd covid-ct-classification
+```
+
+### Schritt 2: Python-Umgebung anlegen und aktivieren
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Danach steht `(.venv)` vor der Eingabezeile. Unter Windows lautet der zweite Befehl `.venv\Scripts\activate`.
+
+### Schritt 3: Abhängigkeiten installieren
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+```
+
+### Schritt 4: Datensatz herunterladen
+
+```bash
+python src/load_data.py
+```
+
+Lädt die CT-Bilder von Kaggle in den Ordner `data/`.
+
+### Schritt 5 (optional): Tests ausführen
+
+```bash
+pytest
+```
+
+Erwartet: alle Tests `passed`.
+
+### Schritt 6: MLflow-Server starten
+
+Docker Desktop muss laufen. Dann in **Terminal 1**:
+
+```bash
+docker compose up mlflow --build
+```
+
+Beim ersten Mal wird das Docker-Image gebaut, das dauert einige Minuten. Der Server ist danach unter `http://127.0.0.1:5001` erreichbar. Dieses Terminal offen lassen.
+
+### Schritt 7: Modell trainieren
+
+In einem **zweiten Terminal** im Projektordner:
+
+```bash
+source .venv/bin/activate
+MLFLOW_TRACKING_URI=http://127.0.0.1:5001 python src/train.py
+```
+
+Das Training läuft 15 Epochen. Am Ende wird das Modell an den MLflow-Server übertragen und dort als `covid-ct-classifier` registriert. Im Browser unter `http://127.0.0.1:5001` erscheinen danach der Lauf (Tab **Experiments**) und das Modell in Version 1 (Tab **Models**).
+
+### Schritt 8 (optional): Modell auswerten
+
+```bash
+python src/evaluate_model.py
+```
+
+Gibt Precision, Recall und Accuracy auf dem Test-Set aus und speichert die Confusion Matrix in `reports/confusion_matrix.png`.
+
+### Schritt 9: Gesamtes System starten
+
+In **Terminal 1** den laufenden Server mit `Ctrl + C` stoppen und dann beide Container zusammen starten:
+
+```bash
+docker compose up
+```
+
+Jetzt laufen der MLflow-Server und die API.
+
+### Schritt 10: Vorhersage ausprobieren
+
+1. Im Browser `http://127.0.0.1:8000/docs` öffnen
+2. `POST /predict` aufklappen und auf **Try it out** klicken
+3. Bei `file` ein Bild aus `data/COVID/` oder `data/non-COVID/` auswählen
+4. Auf **Execute** klicken
+
+Beispielantwort:
+
+```json
+{
+  "prediction": "COVID",
+  "probability": 0.9987
+}
+```
+
+Die erste Vorhersage dauert etwas länger, weil die API das Modell erst dann vom MLflow-Server lädt.
+
+### Schritt 11: Alles beenden
+
+In Terminal 1 `Ctrl + C` drücken, danach:
+
+```bash
+docker compose down
+```
+
+### Häufige Probleme
+
+| Meldung | Lösung |
+| --- | --- |
+| `command not found: python` | Auf macOS heißt der Befehl außerhalb der Umgebung `python3`. Nach Schritt 2 funktioniert `python`. |
+| `failed to connect to the docker API` | Docker Desktop ist nicht gestartet. App öffnen und warten, bis die Engine läuft. |
+| `port is already allocated` | Port 5001 oder 8000 ist belegt, zum Beispiel durch ein noch laufendes `mlflow ui` oder `uvicorn`. Diese Prozesse beenden. |
+| API startet neu mit Fehler beim Laden des Modells | Es wurde noch kein Modell auf den Server trainiert. Schritt 6 und 7 ausführen. |
+
 ## Ergebnisse
 
 Finales Modell (ResNet18 mit Fine-Tuning, 15 Epochen, Learning Rate 0,0001, bester Checkpoint nach Validierungsgenauigkeit), registriert in der MLflow Model Registry als `covid-ct-classifier` Version 1 und einmalig auf dem zurückgehaltenen Test-Set ausgewertet (373 Bilder):
@@ -101,6 +227,8 @@ Das finale Modell wurde danach mit denselben Einstellungen noch einmal trainiert
 ```
 
 ## Ausführen
+
+Die folgenden Abschnitte erklären die einzelnen Befehle im Detail. Für den kompletten Ablauf von Anfang bis Ende siehe [Anleitung](#anleitung-projekt-schritt-für-schritt-starten) oben.
 
 ```bash
 pip install -r requirements.txt
