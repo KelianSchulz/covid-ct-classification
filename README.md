@@ -61,13 +61,21 @@ Danach steht `(.venv)` vor der Eingabezeile. Unter Windows lautet der zweite Bef
 pip install -r requirements.txt -r requirements-dev.txt
 ```
 
+Unter **Linux ohne Grafikkarte** installiert dieser Befehl standardmäßig die mehrere GB große GPU-Version von PyTorch. Dort vorher die deutlich kleinere CPU-Version installieren und erst dann den Befehl oben ausführen:
+
+```bash
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+```
+
+Auf macOS und Windows ist das nicht nötig.
+
 ### Schritt 4: Datensatz herunterladen
 
 ```bash
 python src/load_data.py
 ```
 
-Lädt die CT-Bilder von Kaggle in den Ordner `data/`.
+Lädt die CT-Bilder von Kaggle in den Ordner `data/`. Ein Kaggle-Account ist dafür nicht nötig.
 
 ### Schritt 5 (optional): Tests ausführen
 
