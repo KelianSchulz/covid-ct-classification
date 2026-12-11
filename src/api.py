@@ -3,29 +3,21 @@ import torch
 from fastapi import FastAPI, UploadFile, File
 from PIL import Image
 import mlflow
-from torchvision import transforms
+from image_processing import prepare_image
 
 MODEL_URI = "models:/covid-ct-classifier/1"
 CLASS_NAMES = ["non-COVID", "COVID"]
 
 
-model = mlflow.pytorch.load_model(MODEL_URI, map_location="cpu")
-model.eval()
-print("Model loaded:", MODEL_URI)
+model = None
 
-image_transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
-
-
-def prepare_image(image):
-    image = image.convert("RGB")
-    image_tensor = image_transform(image)
-    image_tensor = image_tensor.unsqueeze(0)
-    return image_tensor
-
+def get_model():
+    global model
+    if model is None:
+        model = mlflow.pytorch.load_model(MODEL_URI, map_location="cpu")
+        model.eval()
+        print("Model loaded:", MODEL_URI)
+    return model
 
 app = FastAPI()
 
@@ -42,7 +34,7 @@ def predict(file: UploadFile = File(...)):
     image_tensor = prepare_image(image)
 
     with torch.no_grad():
-        outputs = model(image_tensor)
+        outputs = get_model()(image_tensor)
         probabilities = torch.softmax(outputs, dim=1)
 
     predicted_index = torch.argmax(probabilities, dim=1).item()

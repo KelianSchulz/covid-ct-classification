@@ -130,7 +130,7 @@ Am Ende jedes Laufs wird das beste Modell zusätzlich in MLflow gespeichert und 
 `src/api.py` lädt beim Start das registrierte Modell `covid-ct-classifier` (Version 1) aus der MLflow Model Registry und stellt es als Web-API bereit:
 
 ```bash
-uvicorn src.api:app --reload
+uvicorn api:app --app-dir src --reload
 ```
 
 | Endpoint | Methode | Funktion |
